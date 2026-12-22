@@ -25,43 +25,7 @@ internal static class SlotFile
         }
 
         File.Delete(path);
-        PruneEmptyDirectories(Path.GetDirectoryName(path), rootPath);
+        EmptyDirectories.Prune(Path.GetDirectoryName(path), rootPath);
         return true;
-    }
-
-    private static void PruneEmptyDirectories(string? directory, string? rootPath)
-    {
-        if (string.IsNullOrEmpty(rootPath))
-        {
-            return;
-        }
-
-        string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootPath));
-        string? current = directory is null ? null : Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
-        while (current is not null
-               && current.Length > root.Length
-               && current.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-        {
-            try
-            {
-                if (Directory.EnumerateFileSystemEntries(current).Any())
-                {
-                    return;
-                }
-
-                Directory.Delete(current, false);
-            }
-            catch (DirectoryNotFoundException)
-            {
-                // Already gone: keep going up.
-            }
-            catch (IOException)
-            {
-                // Something was written into it meanwhile: it stays, and so do its parents.
-                return;
-            }
-
-            current = Path.GetDirectoryName(current);
-        }
     }
 }
