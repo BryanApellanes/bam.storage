@@ -45,7 +45,17 @@ public class FsStorageSlot : StorageSlot
         {
             fileInfo.Directory!.Create();
         }
-        File.WriteAllBytes(filePath, rawData.Value);
+
+        try
+        {
+            File.WriteAllBytes(filePath, rawData.Value);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            // A delete pruned the directory between the create and the write (bam.storage#12): make it again.
+            fileInfo.Directory!.Create();
+            File.WriteAllBytes(filePath, rawData.Value);
+        }
         this.RawData = rawData;
     }
 }

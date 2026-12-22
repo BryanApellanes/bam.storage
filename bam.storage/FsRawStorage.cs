@@ -89,7 +89,7 @@ public class FsRawStorage : IRawStorage
     public virtual bool DeleteHashHexString(string hashHexString)
     {
         Args.ThrowIfNullOrEmpty(hashHexString, nameof(hashHexString));
-        return SlotFile.Delete(GetHashHexStringStorageSlot(hashHexString));
+        return SlotFile.Delete(GetHashHexStringStorageSlot(hashHexString), RootHolder.FullName);
     }
 
     /// <summary>

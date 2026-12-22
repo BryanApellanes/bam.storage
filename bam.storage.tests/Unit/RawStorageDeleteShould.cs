@@ -105,7 +105,24 @@ public class RawStorageDeleteShould : UnitTestMenuContainer
 
         bool deletedAgain = storage.DeleteHashHexString(doomed.HashHexString);
         string keptLoaded = System.Text.Encoding.UTF8.GetString(storage.LoadHashHexString(kept.HashHexString).Value);
-        return new DeleteOutcome(loaded == doomed.ToString(), fileBefore, deleted, fileAfter, loadFails, deletedAgain, keptLoaded == kept.ToString());
+        string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(RootOf(storage)));
+        string? doomedDirectory = Path.GetDirectoryName(Path.GetFullPath(doomedSlot.FullName!));
+        bool directoryGone = doomedDirectory is not null && !Directory.Exists(doomedDirectory);
+        bool noEmptyDirectories = true;
+        for (string? current = doomedDirectory; current is not null && current.Length > root.Length; current = Path.GetDirectoryName(current))
+        {
+            if (Directory.Exists(current) && !Directory.EnumerateFileSystemEntries(current).Any())
+            {
+                noEmptyDirectories = false;
+            }
+        }
+
+        bool rootKept = Directory.Exists(root);
+
+        // Leave nothing behind, so the working-directory store doesn't grow run over run.
+        bool keptDeleted = storage.DeleteHashHexString(kept.HashHexString);
+        return new DeleteOutcome(loaded == doomed.ToString(), fileBefore, deleted, fileAfter, loadFails, deletedAgain, keptLoaded == kept.ToString(),
+            directoryGone, noEmptyDirectories, rootKept, keptDeleted);
     }
 
     private static void AssertDeleted(Because because, DeleteOutcome outcome)
@@ -117,6 +134,20 @@ public class RawStorageDeleteShould : UnitTestMenuContainer
         because.ItsTrue("loading the deleted value fails", outcome.LoadFailsAfter);
         because.ItsTrue("a second delete reports nothing was there", !outcome.DeletedAgain);
         because.ItsTrue("another value stays loadable", outcome.OtherKept);
+        because.ItsTrue("the deleted value's segment directory is gone, so its hash isn't left on disk", outcome.DirectoryGone);
+        because.ItsTrue("no directory between it and the root is left empty", outcome.NoEmptyDirectories);
+        because.ItsTrue("the storage root itself stays", outcome.RootKept);
+        because.ItsTrue("the other value deletes too", outcome.KeptDeleted);
+    }
+
+    private static string RootOf(IRawStorage storage)
+    {
+        return storage switch
+        {
+            ISlottedStorage slotted => slotted.RootHolder.FullName!,
+            FsRawStorage raw => raw.RootHolder.FullName!,
+            _ => throw new ArgumentException($"no root for {storage.GetType().Name}", nameof(storage))
+        };
     }
 
     private static string Root(string name)
@@ -130,5 +161,6 @@ public class RawStorageDeleteShould : UnitTestMenuContainer
         return root;
     }
 
-    private sealed record DeleteOutcome(bool LoadedBefore, bool FileBefore, bool Deleted, bool FileAfter, bool LoadFailsAfter, bool DeletedAgain, bool OtherKept);
+    private sealed record DeleteOutcome(bool LoadedBefore, bool FileBefore, bool Deleted, bool FileAfter, bool LoadFailsAfter, bool DeletedAgain, bool OtherKept,
+        bool DirectoryGone, bool NoEmptyDirectories, bool RootKept, bool KeptDeleted);
 }
