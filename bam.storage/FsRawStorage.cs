@@ -68,7 +68,7 @@ public class FsRawStorage : IRawStorage
     /// <returns>The storage slot where the data was saved.</returns>
     public virtual IStorageSlot Save(IRawData rawData)
     {
-        return Save(this.CurrentSlot ?? FsStorageSlot.GetSegmentedPathStorageSlot(RootHolder, rawData.HashHexString), rawData);
+        return Save(this.CurrentSlot ?? GetHashHexStringStorageSlot(rawData.HashHexString), rawData);
     }
 
     /// <summary>
@@ -78,7 +78,28 @@ public class FsRawStorage : IRawStorage
     /// <returns>The raw data identified by the hash.</returns>
     public virtual IRawData LoadHashHexString(string hashHexString)
     {
-        return FsStorageSlot.GetSegmentedPathStorageSlot(RootHolder, hashHexString).GetData()!;
+        return GetHashHexStringStorageSlot(hashHexString).GetData()!;
+    }
+
+    /// <summary>
+    /// Deletes the file holding the data identified by the specified hash hex string.
+    /// </summary>
+    /// <param name="hashHexString">The hex-encoded hash string identifying the data.</param>
+    /// <returns>True when the file was removed; false when there was none.</returns>
+    public virtual bool DeleteHashHexString(string hashHexString)
+    {
+        Args.ThrowIfNullOrEmpty(hashHexString, nameof(hashHexString));
+        return SlotFile.Delete(GetHashHexStringStorageSlot(hashHexString));
+    }
+
+    /// <summary>
+    /// Gets the segmented-path slot where the data identified by the specified hash hex string is kept.
+    /// </summary>
+    /// <param name="hashHexString">The hex-encoded hash string identifying the data.</param>
+    /// <returns>The storage slot for the data.</returns>
+    protected virtual IStorageSlot GetHashHexStringStorageSlot(string hashHexString)
+    {
+        return FsStorageSlot.GetSegmentedPathStorageSlot(RootHolder, hashHexString);
     }
 
     /// <summary>

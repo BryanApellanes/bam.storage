@@ -148,6 +148,18 @@ public class FsSlottedStorage : SlottedStorage
     }
 
     /// <summary>
+    /// Deletes the file holding the data identified by the specified hash hex string, at the slot
+    /// <see cref="GetHashHexStringStorageSlot"/> names.
+    /// </summary>
+    /// <param name="hashHexString">The hex-encoded hash string identifying the data.</param>
+    /// <returns>True when the file was removed; false when there was none.</returns>
+    public override bool DeleteHashHexString(string hashHexString)
+    {
+        Args.ThrowIfNullOrEmpty(hashHexString, nameof(hashHexString));
+        return SlotFile.Delete(GetHashHexStringStorageSlot(hashHexString));
+    }
+
+    /// <summary>
     /// Loads raw data from the specified relative path.
     /// </summary>
     /// <param name="relativePath">The relative path identifying the slot.</param>

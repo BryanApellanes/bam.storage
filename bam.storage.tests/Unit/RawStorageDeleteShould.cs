@@ -1,0 +1,134 @@
+using Bam.Encryption;
+using Bam.Storage;
+using Bam.Storage.Encryption;
+using Bam.Test;
+
+namespace Bam.Application.Unit;
+
+/// <summary>
+/// Pins <see cref="IRawStorage.DeleteHashHexString"/> for every file-system raw storage, always through the
+/// interface, the way bam.data.objects holds it (bam.data.objects#20).
+/// </summary>
+[UnitTestMenu("RawStorageDeleteShould")]
+public class RawStorageDeleteShould : UnitTestMenuContainer
+{
+    [UnitTest]
+    public void DeleteFromFsRawStorage()
+    {
+        string root = Root(nameof(DeleteFromFsRawStorage));
+        When.A<IRawStorage>("deletes a value from FsRawStorage by its hash", () => new FsRawStorage(root), Exercise)
+            .TheTest
+            .ShouldPass<DeleteOutcome>(AssertDeleted)
+            .SoBeHappy()
+            .UnlessItFailed();
+    }
+
+    [UnitTest]
+    public void DeleteFromFsSlottedStorage()
+    {
+        string root = Root(nameof(DeleteFromFsSlottedStorage));
+        When.A<IRawStorage>("deletes a value from FsSlottedStorage by its hash", () => new FsSlottedStorage(root), Exercise)
+            .TheTest
+            .ShouldPass<DeleteOutcome>(AssertDeleted)
+            .SoBeHappy()
+            .UnlessItFailed();
+    }
+
+    [UnitTest]
+    public void DeleteFromOpaqueFsRawStorage()
+    {
+        string root = Root(nameof(DeleteFromOpaqueFsRawStorage));
+        When.A<IRawStorage>("loads and deletes an opaque value through IRawStorage (bam.storage#11)",
+                () => new OpaqueFsRawStorage(new AesKey(), new HmacKeyProvider(), root), Exercise)
+            .TheTest
+            .ShouldPass<DeleteOutcome>(AssertDeleted)
+            .SoBeHappy()
+            .UnlessItFailed();
+    }
+
+    [UnitTest]
+    public void DeleteFromOpaqueFsSlottedStorage()
+    {
+        // OpaqueFsSlottedStorage only has the working-directory root; the random values keep the run's hashes unique.
+        When.A<IRawStorage>("deletes an opaque value from OpaqueFsSlottedStorage by its hash",
+                () => new OpaqueFsSlottedStorage(new AesKey(), new HmacKeyProvider()), Exercise)
+            .TheTest
+            .ShouldPass<DeleteOutcome>(AssertDeleted)
+            .SoBeHappy()
+            .UnlessItFailed();
+    }
+
+    [UnitTest]
+    public void RefuseABlankHash()
+    {
+        string root = Root(nameof(RefuseABlankHash));
+        When.A<IRawStorage>("refuses to delete with a blank hash", () => new FsRawStorage(root), storage =>
+            {
+                bool refused = false;
+                try
+                {
+                    storage.DeleteHashHexString(" ");
+                }
+                catch (ArgumentException)
+                {
+                    refused = true;
+                }
+
+                return refused;
+            })
+            .TheTest
+            .ShouldPass<bool>((because, refused) => because.ItsTrue("a blank hash throws ArgumentException", refused))
+            .SoBeHappy()
+            .UnlessItFailed();
+    }
+
+    private static DeleteOutcome Exercise(IRawStorage storage)
+    {
+        IRawData doomed = new RawData("doomed ".RandomLetters(16));
+        IRawData kept = new RawData("kept ".RandomLetters(16));
+        IStorageSlot doomedSlot = storage.Save(doomed);
+        storage.Save(kept);
+
+        string loaded = System.Text.Encoding.UTF8.GetString(storage.LoadHashHexString(doomed.HashHexString).Value);
+        bool fileBefore = File.Exists(doomedSlot.FullName);
+        bool deleted = storage.DeleteHashHexString(doomed.HashHexString);
+        bool fileAfter = File.Exists(doomedSlot.FullName);
+        bool loadFails = false;
+        try
+        {
+            storage.LoadHashHexString(doomed.HashHexString);
+        }
+        catch (Exception)
+        {
+            loadFails = true;
+        }
+
+        bool deletedAgain = storage.DeleteHashHexString(doomed.HashHexString);
+        string keptLoaded = System.Text.Encoding.UTF8.GetString(storage.LoadHashHexString(kept.HashHexString).Value);
+        return new DeleteOutcome(loaded == doomed.ToString(), fileBefore, deleted, fileAfter, loadFails, deletedAgain, keptLoaded == kept.ToString());
+    }
+
+    private static void AssertDeleted(Because because, DeleteOutcome outcome)
+    {
+        because.ItsTrue("loads the value through IRawStorage before the delete", outcome.LoadedBefore);
+        because.ItsTrue("the slot's file exists before the delete", outcome.FileBefore);
+        because.ItsTrue("delete reports it removed the value", outcome.Deleted);
+        because.ItsTrue("the slot's file is gone", !outcome.FileAfter);
+        because.ItsTrue("loading the deleted value fails", outcome.LoadFailsAfter);
+        because.ItsTrue("a second delete reports nothing was there", !outcome.DeletedAgain);
+        because.ItsTrue("another value stays loadable", outcome.OtherKept);
+    }
+
+    private static string Root(string name)
+    {
+        string root = Path.Combine(Environment.CurrentDirectory, nameof(RawStorageDeleteShould), name);
+        if (Directory.Exists(root))
+        {
+            Directory.Delete(root, true);
+        }
+
+        return root;
+    }
+
+    private sealed record DeleteOutcome(bool LoadedBefore, bool FileBefore, bool Deleted, bool FileAfter, bool LoadFailsAfter, bool DeletedAgain, bool OtherKept);
+}

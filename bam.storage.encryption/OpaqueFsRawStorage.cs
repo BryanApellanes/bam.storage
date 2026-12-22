@@ -53,12 +53,22 @@ public class OpaqueFsRawStorage : FsRawStorage
     /// </summary>
     /// <param name="hashHexString">The original hex-encoded hash string identifying the data.</param>
     /// <returns>The decrypted raw data.</returns>
-    public new IRawData LoadHashHexString(string hashHexString)
+    public override IRawData LoadHashHexString(string hashHexString)
     {
-        string hmacPath = OpaquenessProvider.TransformHashHexString(hashHexString);//TransformHashHexString(hashHexString);
-        IStorageSlot hmacSlot = FsStorageSlot.GetSegmentedPathStorageSlot(RootHolder, hmacPath);
-        IRawData encrypted = hmacSlot.GetData()!;
+        IRawData encrypted = GetHashHexStringStorageSlot(hashHexString).GetData()!;
         return OpaquenessProvider.Decrypt(encrypted)!;
+    }
+
+    /// <summary>
+    /// Gets the slot at the HMAC-transformed segmented path for the specified hash hex string, so saving, loading
+    /// and deleting all address the same opaque file (bam.storage#11).
+    /// </summary>
+    /// <param name="hashHexString">The original hex-encoded hash string identifying the data.</param>
+    /// <returns>The storage slot at the opaque path.</returns>
+    protected override IStorageSlot GetHashHexStringStorageSlot(string hashHexString)
+    {
+        Args.ThrowIfNullOrEmpty(hashHexString, nameof(hashHexString));
+        return FsStorageSlot.GetSegmentedPathStorageSlot(RootHolder, OpaquenessProvider.TransformHashHexString(hashHexString));
     }
 
     /// <summary>
@@ -69,8 +79,7 @@ public class OpaqueFsRawStorage : FsRawStorage
     /// <returns>The storage slot where the encrypted data was saved.</returns>
     public override IStorageSlot Save(IRawData rawData)
     {
-        string doubleHmac = OpaquenessProvider.TransformHashHexString(rawData.HashHexString);//TransformHashHexString(rawData.HashHexString);
-        IStorageSlot hmacSlot = FsStorageSlot.GetSegmentedPathStorageSlot(RootHolder, doubleHmac);
+        IStorageSlot hmacSlot = GetHashHexStringStorageSlot(rawData.HashHexString);
         IRawData encrypted = OpaquenessProvider.Encrypt(rawData);
         hmacSlot.SetData(encrypted);
         return hmacSlot;

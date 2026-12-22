@@ -19,4 +19,12 @@ public interface IRawStorage
     /// <param name="hashHexString">The hex-encoded hash string identifying the data.</param>
     /// <returns>The raw data identified by the specified hash.</returns>
     IRawData LoadHashHexString(string hashHexString);
+
+    /// <summary>
+    /// Delete the data identified by the specified hash in hex format. Values are content addressed, so the same
+    /// value saved for different owners is one stored copy: a caller deletes only once nothing refers to it.
+    /// </summary>
+    /// <param name="hashHexString">The hex-encoded hash string identifying the data.</param>
+    /// <returns>True when stored data was removed; false when there was none.</returns>
+    bool DeleteHashHexString(string hashHexString);
 }

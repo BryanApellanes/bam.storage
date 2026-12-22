@@ -90,6 +90,13 @@ public abstract class SlottedStorage : ISlottedStorage
     public abstract IRawData LoadHashHexString(string hashHexString);
 
     /// <summary>
+    /// Deletes the data identified by the specified hash hex string.
+    /// </summary>
+    /// <param name="hashHexString">The hex-encoded hash string identifying the data.</param>
+    /// <returns>True when stored data was removed; false when there was none.</returns>
+    public abstract bool DeleteHashHexString(string hashHexString);
+
+    /// <summary>
     /// Loads raw data from the specified relative path.
     /// </summary>
     /// <param name="relativePath">The relative path identifying the slot.</param>
