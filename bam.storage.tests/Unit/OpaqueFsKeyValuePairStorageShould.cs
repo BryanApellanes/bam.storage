@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Bam.DependencyInjection;
+using Bam.Application.TestClasses;
 using Bam.Encryption;
 using Bam.Storage;
 using Bam.Storage.Encryption;
@@ -113,30 +114,6 @@ public class OpaqueFsKeyValuePairStorageShould : UnitTestMenuContainer
         public string Transform(string key)
         {
             return TransformKey(key);
-        }
-    }
-
-    /// <summary>
-    /// Keeps named HMAC keys in memory. <see cref="HmacKeyProvider"/> reads and writes
-    /// <c>hmac_key-OpaqueFsKeyValuePairStorage</c> in the real profile's vault, which a unit test should not touch.
-    /// </summary>
-    private sealed class InMemoryHmacKeyProvider : IHmacKeyProvider
-    {
-        private readonly Dictionary<string, byte[]> _namedKeys = new Dictionary<string, byte[]>();
-
-        public byte[] GetNewHmacKey()
-        {
-            return RandomNumberGenerator.GetBytes(32);
-        }
-
-        public byte[] GetNamedHmacKey(string name)
-        {
-            if (!_namedKeys.TryGetValue(name, out byte[]? key))
-            {
-                key = GetNewHmacKey();
-                _namedKeys[name] = key;
-            }
-            return key;
         }
     }
 

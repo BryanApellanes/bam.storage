@@ -45,7 +45,21 @@ public class FsStorageSlot : StorageSlot
         {
             fileInfo.Directory!.Create();
         }
-        File.WriteAllBytes(filePath, rawData.Value);
+
+        // A delete can prune the directory between the create and the write (bam.storage#12): make it again, a few
+        // times at most, so the save still fails loudly if something keeps removing it.
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.WriteAllBytes(filePath, rawData.Value);
+                break;
+            }
+            catch (DirectoryNotFoundException) when (attempt < 3)
+            {
+                fileInfo.Directory!.Create();
+            }
+        }
         this.RawData = rawData;
     }
 }

@@ -61,7 +61,7 @@ public class OpaqueFsSlottedStorage : FsSlottedStorage
     /// <returns>An opaque file-system storage slot at the transformed path.</returns>
     public override IStorageSlot GetHashHexStringStorageSlot(string hashHexString)
     {
-        Args.ThrowIfNullOrEmpty(hashHexString, nameof(hashHexString));
+        RawHash.ThrowIfBlank(hashHexString);
         string doubleHmac = OpaquenessProvider.TransformHashHexString(hashHexString);
         return new OpaqueFsStorageSlot(OpaquenessProvider, RootHolder, SegmentedPath.FromHashHexString(doubleHmac));
     }
