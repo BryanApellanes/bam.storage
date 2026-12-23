@@ -26,7 +26,7 @@ public interface IRawStorage
     /// </summary>
     /// <param name="hashHexString">The hex-encoded hash string identifying the data.</param>
     /// <returns>True when stored data was removed; false when there was none.</returns>
-    /// <exception cref="ArgumentNullException">The hash is null or empty.</exception>
+    /// <exception cref="ArgumentException">The hash is null, empty or whitespace, in every implementation.</exception>
     /// <exception cref="IOException">The file is open elsewhere (on Windows, a concurrent load); the caller can retry.</exception>
     bool DeleteHashHexString(string hashHexString);
 }

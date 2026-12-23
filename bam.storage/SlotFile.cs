@@ -13,7 +13,8 @@ internal static class SlotFile
     /// </summary>
     /// <param name="slot">The slot whose file to delete.</param>
     /// <param name="rootPath">The storage root; it and the directories above it are never removed.</param>
-    /// <returns>True when a file was removed; false when there was none.</returns>
+    /// <returns>True when a file was removed; false when there was none. Two concurrent deletes of the same file can
+    /// both report true.</returns>
     /// <exception cref="IOException">On Windows, another process or thread has the file open, such as a concurrent
     /// load; the caller can retry.</exception>
     public static bool Delete(IStorageSlot slot, string? rootPath)

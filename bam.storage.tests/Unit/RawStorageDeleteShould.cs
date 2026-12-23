@@ -1,3 +1,4 @@
+using Bam.Application.TestClasses;
 using Bam.Encryption;
 using Bam.Storage;
 using Bam.Storage.Encryption;
@@ -39,7 +40,7 @@ public class RawStorageDeleteShould : UnitTestMenuContainer
     {
         string root = Root(nameof(DeleteFromOpaqueFsRawStorage));
         When.A<IRawStorage>("loads and deletes an opaque value through IRawStorage (bam.storage#11)",
-                () => new OpaqueFsRawStorage(new AesKey(), new HmacKeyProvider(), root), Exercise)
+                () => new OpaqueFsRawStorage(new AesKey(), new InMemoryHmacKeyProvider(), root), Exercise)
             .TheTest
             .ShouldPass<DeleteOutcome>(AssertDeleted)
             .SoBeHappy()
@@ -51,7 +52,7 @@ public class RawStorageDeleteShould : UnitTestMenuContainer
     {
         // OpaqueFsSlottedStorage only has the working-directory root; the random values keep the run's hashes unique.
         When.A<IRawStorage>("deletes an opaque value from OpaqueFsSlottedStorage by its hash",
-                () => new OpaqueFsSlottedStorage(new AesKey(), new HmacKeyProvider()), Exercise)
+                () => new OpaqueFsSlottedStorage(new AesKey(), new InMemoryHmacKeyProvider()), Exercise)
             .TheTest
             .ShouldPass<DeleteOutcome>(AssertDeleted)
             .SoBeHappy()
@@ -59,25 +60,40 @@ public class RawStorageDeleteShould : UnitTestMenuContainer
     }
 
     [UnitTest]
-    public void RefuseABlankHash()
+    public void RefuseABlankHashInEveryStorage()
     {
-        string root = Root(nameof(RefuseABlankHash));
-        When.A<IRawStorage>("refuses to delete with a blank hash", () => new FsRawStorage(root), storage =>
-            {
-                bool refused = false;
-                try
+        string root = Root(nameof(RefuseABlankHashInEveryStorage));
+        When.A<List<IRawStorage>>("refuses a null, empty or whitespace hash in all four storages",
+                () => new List<IRawStorage>
                 {
-                    storage.DeleteHashHexString(" ");
-                }
-                catch (ArgumentException)
+                    new FsRawStorage(Path.Combine(root, "raw")),
+                    new FsSlottedStorage(Path.Combine(root, "slotted")),
+                    new OpaqueFsRawStorage(new AesKey(), new InMemoryHmacKeyProvider(), Path.Combine(root, "opaque")),
+                    new OpaqueFsSlottedStorage(new AesKey(), new InMemoryHmacKeyProvider())
+                },
+                storages =>
                 {
-                    refused = true;
-                }
+                    List<string> accepted = new List<string>();
+                    foreach (IRawStorage storage in storages)
+                    {
+                        foreach (string? blank in new string?[] { null, "", " ", "\t" })
+                        {
+                            try
+                            {
+                                storage.DeleteHashHexString(blank!);
+                                accepted.Add($"{storage.GetType().Name} '{blank}'");
+                            }
+                            catch (ArgumentException)
+                            {
+                            }
+                        }
+                    }
 
-                return refused;
-            })
+                    return accepted;
+                })
             .TheTest
-            .ShouldPass<bool>((because, refused) => because.ItsTrue("a blank hash throws ArgumentException", refused))
+            .ShouldPass<List<string>>((because, accepted) =>
+                because.ItsTrue($"every storage throws ArgumentException for each blank hash (accepted: {string.Join(", ", accepted)})", accepted.Count == 0))
             .SoBeHappy()
             .UnlessItFailed();
     }

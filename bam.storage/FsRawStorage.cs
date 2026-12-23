@@ -88,7 +88,7 @@ public class FsRawStorage : IRawStorage
     /// <returns>True when the file was removed; false when there was none.</returns>
     public virtual bool DeleteHashHexString(string hashHexString)
     {
-        Args.ThrowIfNullOrEmpty(hashHexString, nameof(hashHexString));
+        RawHash.ThrowIfBlank(hashHexString);
         return SlotFile.Delete(GetHashHexStringStorageSlot(hashHexString), RootHolder.FullName);
     }
 

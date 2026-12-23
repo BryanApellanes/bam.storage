@@ -67,7 +67,7 @@ public class OpaqueFsRawStorage : FsRawStorage
     /// <returns>The storage slot at the opaque path.</returns>
     protected override IStorageSlot GetHashHexStringStorageSlot(string hashHexString)
     {
-        Args.ThrowIfNullOrEmpty(hashHexString, nameof(hashHexString));
+        RawHash.ThrowIfBlank(hashHexString);
         return FsStorageSlot.GetSegmentedPathStorageSlot(RootHolder, OpaquenessProvider.TransformHashHexString(hashHexString));
     }
 
