@@ -17,11 +17,21 @@ internal static class SlotFile
     /// both report true.</returns>
     /// <exception cref="IOException">On Windows, another process or thread has the file open, such as a concurrent
     /// load; the caller can retry.</exception>
+    /// <exception cref="UnauthorizedAccessException">A directory couldn't be pruned after the file was removed; a retry
+    /// prunes it.</exception>
     public static bool Delete(IStorageSlot slot, string? rootPath)
     {
         string? path = slot.FullName;
-        if (string.IsNullOrEmpty(path) || !File.Exists(path))
+        if (string.IsNullOrEmpty(path))
         {
+            return false;
+        }
+
+        if (!File.Exists(path))
+        {
+            // A delete that removed the file and then failed part way through pruning left its directories; a retry
+            // finishes the job (bam.storage#12 round 2).
+            EmptyDirectories.Prune(Path.GetDirectoryName(path), rootPath);
             return false;
         }
 

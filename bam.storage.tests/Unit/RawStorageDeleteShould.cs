@@ -98,6 +98,85 @@ public class RawStorageDeleteShould : UnitTestMenuContainer
             .UnlessItFailed();
     }
 
+    [UnitTest]
+    public void PruneWhatAnEarlierDeleteLeft()
+    {
+        string root = Root(nameof(PruneWhatAnEarlierDeleteLeft));
+        When.A<IRawStorage>("prunes the empty directories of a value whose file is already gone", () => new FsSlottedStorage(root), storage =>
+            {
+                IRawData data = new RawData("orphan ".RandomLetters(16));
+                IStorageSlot slot = storage.Save(data);
+                File.Delete(slot.FullName!);
+                string directory = Path.GetDirectoryName(slot.FullName!)!;
+                bool chainBefore = Directory.Exists(directory);
+                bool deleted = storage.DeleteHashHexString(data.HashHexString);
+                return new OrphanOutcome(chainBefore, deleted, Directory.Exists(directory), Directory.Exists(root));
+            })
+            .TheTest
+            .ShouldPass<OrphanOutcome>((because, outcome) =>
+            {
+                because.ItsTrue("the empty chain is there before", outcome.ChainBefore);
+                because.ItsTrue("delete reports nothing was stored", !outcome.Deleted);
+                because.ItsTrue("and removes the chain", !outcome.ChainAfter);
+                because.ItsTrue("but not the root", outcome.RootKept);
+            })
+            .SoBeHappy()
+            .UnlessItFailed();
+    }
+
+    [UnitTest]
+    public void PruneOnlyEmptyDirectoriesUnderTheRoot()
+    {
+        string root = Root(nameof(PruneOnlyEmptyDirectoriesUnderTheRoot));
+        When.A<string>("prunes empty directories up to, and never past, the root", () => root, top =>
+            {
+                string data = Path.Combine(top, "data");
+                string sibling = Path.Combine(top, "data2");
+                string kept = Path.Combine(data, "ab", "cd");
+                string emptied = Path.Combine(data, "ab", "ef", "01");
+                Directory.CreateDirectory(kept);
+                File.WriteAllText(Path.Combine(kept, "dat"), "x");
+                Directory.CreateDirectory(emptied);
+                Directory.CreateDirectory(Path.Combine(sibling, "zz"));
+
+                EmptyDirectories.Prune(emptied, data);
+                bool emptiedGone = !Directory.Exists(emptied) && !Directory.Exists(Path.GetDirectoryName(emptied));
+                bool stoppedAtNonEmpty = Directory.Exists(Path.Combine(data, "ab"));
+
+                // Emptying the whole store still leaves the root.
+                File.Delete(Path.Combine(kept, "dat"));
+                EmptyDirectories.Prune(kept, data);
+                bool rootKept = Directory.Exists(data) && !Directory.Exists(Path.Combine(data, "ab"));
+
+                // A directory outside the root, including a sibling whose name starts with the root's, is untouched.
+                EmptyDirectories.Prune(Path.Combine(sibling, "zz"), data);
+                bool siblingKept = Directory.Exists(Path.Combine(sibling, "zz"));
+
+                // A null or empty root removes nothing.
+                string loose = Path.Combine(top, "loose", "x");
+                Directory.CreateDirectory(loose);
+                EmptyDirectories.Prune(loose, null);
+                EmptyDirectories.Prune(loose, "");
+                bool noRootNoPrune = Directory.Exists(loose);
+
+                // The root itself, passed as the start, stays.
+                EmptyDirectories.Prune(data, data);
+                return new PruneOutcome(emptiedGone, stoppedAtNonEmpty, rootKept, siblingKept, noRootNoPrune, Directory.Exists(data));
+            })
+            .TheTest
+            .ShouldPass<PruneOutcome>((because, outcome) =>
+            {
+                because.ItsTrue("an emptied chain is removed", outcome.EmptiedGone);
+                because.ItsTrue("pruning stops at a directory that isn't empty", outcome.StoppedAtNonEmpty);
+                because.ItsTrue("emptying the store leaves the root", outcome.RootKeptWhenEmptied);
+                because.ItsTrue("a prefix-named sibling of the root is untouched", outcome.SiblingKept);
+                because.ItsTrue("a null or empty root removes nothing", outcome.NoRootNoPrune);
+                because.ItsTrue("the root itself, passed as the start, stays", outcome.RootKeptAsStart);
+            })
+            .SoBeHappy()
+            .UnlessItFailed();
+    }
+
     private static DeleteOutcome Exercise(IRawStorage storage)
     {
         IRawData doomed = new RawData("doomed ".RandomLetters(16));
@@ -133,10 +212,10 @@ public class RawStorageDeleteShould : UnitTestMenuContainer
             }
         }
 
-        bool rootKept = Directory.Exists(root);
-
-        // Leave nothing behind, so the working-directory store doesn't grow run over run.
+        // Leave nothing behind, so the working-directory store doesn't grow run over run. The root has to survive the
+        // delete that empties the store.
         bool keptDeleted = storage.DeleteHashHexString(kept.HashHexString);
+        bool rootKept = Directory.Exists(root);
         return new DeleteOutcome(loaded == doomed.ToString(), fileBefore, deleted, fileAfter, loadFails, deletedAgain, keptLoaded == kept.ToString(),
             directoryGone, noEmptyDirectories, rootKept, keptDeleted);
     }
@@ -176,6 +255,10 @@ public class RawStorageDeleteShould : UnitTestMenuContainer
 
         return root;
     }
+
+    private sealed record OrphanOutcome(bool ChainBefore, bool Deleted, bool ChainAfter, bool RootKept);
+
+    private sealed record PruneOutcome(bool EmptiedGone, bool StoppedAtNonEmpty, bool RootKeptWhenEmptied, bool SiblingKept, bool NoRootNoPrune, bool RootKeptAsStart);
 
     private sealed record DeleteOutcome(bool LoadedBefore, bool FileBefore, bool Deleted, bool FileAfter, bool LoadFailsAfter, bool DeletedAgain, bool OtherKept,
         bool DirectoryGone, bool NoEmptyDirectories, bool RootKept, bool KeptDeleted);

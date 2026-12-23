@@ -117,9 +117,5 @@ public class OpaqueFsKeyValuePairStorageShould : UnitTestMenuContainer
         }
     }
 
-    /// <summary>
-    /// Keeps named HMAC keys in memory. <see cref="HmacKeyProvider"/> reads and writes
-    /// <c>hmac_key-OpaqueFsKeyValuePairStorage</c> in the real profile's vault, which a unit test should not touch.
-    /// </summary>
     private sealed record SaveOutcome(int Saved, int RoundTripped, int DataFilesUnderRoot);
 }

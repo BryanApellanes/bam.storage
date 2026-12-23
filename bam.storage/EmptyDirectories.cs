@@ -6,6 +6,10 @@ namespace Bam.Storage;
 /// </summary>
 public static class EmptyDirectories
 {
+    // Paths compare the way the platform's file system does: case-insensitively on Windows and macOS, exactly elsewhere.
+    private static readonly StringComparison PathComparison =
+        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
     /// <summary>
     /// Removes <paramref name="directory"/> if it's empty, then each parent that becomes empty, stopping at the first
     /// one that isn't and never removing <paramref name="rootPath"/> or anything above it. A directory something is
@@ -24,7 +28,7 @@ public static class EmptyDirectories
         string? current = directory is null ? null : Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
         while (current is not null
                && current.Length > root.Length
-               && current.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+               && current.StartsWith(root + Path.DirectorySeparatorChar, PathComparison))
         {
             try
             {
